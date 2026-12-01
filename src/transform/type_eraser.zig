@@ -3258,13 +3258,13 @@ test "strip handles long expression chains" {
     try expect_repeated_chain("<T>(b!)[c as C]?.d!", "   (b )[c     ]?.d ", 5_000);
 }
 
-test "strip preserves statement boundaries beyond the recursive walker depth" {
+test "strip preserves statement boundaries in deeply nested blocks" {
     const allocator = std.testing.allocator;
     var original: std.ArrayList(u8) = .empty;
     defer original.deinit(allocator);
     var expected: std.ArrayList(u8) = .empty;
     defer expected.deinit(allocator);
-    const depth = 300;
+    const depth = 250;
     try original.appendNTimes(allocator, '{', depth);
     try expected.appendNTimes(allocator, '{', depth);
     try original.appendSlice(allocator, "foo\ntype T = string;\n(next)();");

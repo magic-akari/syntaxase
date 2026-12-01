@@ -7,8 +7,8 @@
             .hash = "napi_zig-0.2.0-XRkY0UsWAgAqaAoq4Zx7sCD39BNi-Uiq0uMS8sIX_ZUZ",
         },
         .yuku = .{
-            .url = "git+https://github.com/yuku-toolchain/yuku?ref=v0.28.0#d46da74b9f5e24526757744babd26f11f55a431e",
-            .hash = "yuku-0.28.0-m6rangtxEgAMw5KhUJs_EHRSBj2MjYSMC6kEAl5mu4i5",
+            .url = "git+https://github.com/yuku-toolchain/yuku?ref=v0.29.0#6ca8d9423580507c5a1aca0196fc763f2ad4c27a",
+            .hash = "yuku-0.29.0-m6rankabEwBDQ_Lf8EWloWAK2nrp_zK8zhERIuyYo5_-",
         },
     },
     .minimum_zig_version = "0.17.0",
