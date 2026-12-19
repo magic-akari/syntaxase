@@ -1,4 +1,5 @@
 const std = @import("std");
+const builtin = @import("builtin");
 const syntaxase = @import("syntaxase");
 
 const type_strip_benchmark = syntaxase.type_strip_benchmark;
@@ -10,8 +11,45 @@ const sample_count = 7;
 const Action = enum { inspect, measure, callgrind };
 const Mode = enum { strip, jsx, stages };
 
+// Valgrind can reject wrapped address hints when the next mapping is larger
+// than the previous mapping's low virtual address. Let it choose the address.
+const callgrind_allocator: std.mem.Allocator = if (builtin.os.tag == .linux)
+    .{
+        .ptr = undefined,
+        .vtable = &.{
+            .alloc = map_without_hint,
+            .resize = std.heap.PageAllocator.vtable.resize,
+            .remap = std.heap.PageAllocator.vtable.remap,
+            .free = std.heap.PageAllocator.vtable.free,
+        },
+    }
+else
+    std.heap.smp_allocator;
+
+fn map_without_hint(_: *anyopaque, len: usize, alignment: std.mem.Alignment, _: usize) ?[*]u8 {
+    const page_size = std.heap.pageSize();
+    const alignment_bytes = alignment.toByteUnits();
+    const rounded_len = std.math.add(usize, len, page_size - 1) catch return null;
+    const page_len = rounded_len & ~(page_size - 1);
+    const overalloc_len = std.math.add(usize, page_len, alignment_bytes -| page_size) catch return null;
+    const mapping = std.posix.mmap(
+        null,
+        overalloc_len,
+        .{ .READ = true, .WRITE = true },
+        .{ .TYPE = .PRIVATE, .ANONYMOUS = true },
+        -1,
+        0,
+    ) catch return null;
+
+    const result = std.mem.alignPointer(mapping.ptr, alignment_bytes).?;
+    const prefix_len = result - mapping.ptr;
+    if (prefix_len != 0) std.posix.munmap(mapping[0..prefix_len]);
+    const suffix_len = overalloc_len - prefix_len - page_len;
+    if (suffix_len != 0) std.posix.munmap(@alignCast(result[page_len..][0..suffix_len]));
+    return result;
+}
+
 pub fn main(init: std.process.Init) !void {
-    const allocator = std.heap.smp_allocator;
     const io = init.io;
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     if (args.len != 3) return error.InvalidArgument;
@@ -20,6 +58,7 @@ pub fn main(init: std.process.Init) !void {
         return error.InvalidArgument;
     const mode = std.meta.stringToEnum(Mode, args[2]) orelse
         return error.InvalidArgument;
+    const allocator = if (action == .callgrind) callgrind_allocator else std.heap.smp_allocator;
 
     var stdin_buffer: [4096]u8 = undefined;
     var stdin_reader = std.Io.File.stdin().reader(io, &stdin_buffer);
@@ -29,18 +68,17 @@ pub fn main(init: std.process.Init) !void {
     switch (action) {
         .inspect => try inspect(io, allocator, source, mode),
         .measure => try measure(io, allocator, source, mode),
-        .callgrind => try callgrind(source, mode),
+        .callgrind => try callgrind(allocator, source, mode),
     }
 }
 
-fn callgrind(source: []const u8, mode: Mode) !void {
+fn callgrind(allocator: std.mem.Allocator, source: []const u8, mode: Mode) !void {
     if (mode != .stages) return error.UnsupportedMode;
-    const checksum = try callgrind_stages(source);
+    const checksum = try callgrind_stages(allocator, source);
     std.mem.doNotOptimizeAway(checksum);
 }
 
-fn callgrind_stages(source: []const u8) !usize {
-    const allocator = std.heap.smp_allocator;
+fn callgrind_stages(allocator: std.mem.Allocator, source: []const u8) !usize {
     const callgrind_client = std.valgrind.callgrind;
     var arena = std.heap.ArenaAllocator.init(allocator);
     defer arena.deinit();
