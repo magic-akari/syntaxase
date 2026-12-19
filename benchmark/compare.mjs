@@ -3,6 +3,8 @@ import process from "node:process";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 
+import { transformSync as amaroV1Transform } from "amaro-v1";
+import { transformSync as amaroV2Transform } from "amaro-v2";
 import { transformSync as typestripTransform } from "@nibling/typestrip";
 import { transformSync as oxcTransform } from "oxc-transform";
 
@@ -12,6 +14,12 @@ const executableName = process.platform === "win32" ? "syntaxase-native-benchmar
 const defaultExecutable = fileURLToPath(new URL(`../zig-out/bin/${executableName}`, import.meta.url));
 const executable = process.argv[2] ?? defaultExecutable;
 
+const amaroOptions = { mode: "strip-only" };
+const typeErasureImplementations = [
+	{ name: "typestrip WASM (Node)", transform: typestripTransform },
+	{ name: "amaro 1.x (WASM)", transform: (source) => amaroV1Transform(source, amaroOptions).code },
+	{ name: "amaro 2.x (WASM)", transform: (source) => amaroV2Transform(source, amaroOptions).code },
+];
 const typeErasureCorpusIds = ["astro-config", "effect-schema-ast", "hono-types"];
 const scenarios = [
 	...typeErasureCorpusIds.map((corpusId) => ({
@@ -49,20 +57,26 @@ for (const scenario of scenarios) {
 	const oxcOptions = { lang: corpus.lang, ...scenario.oxcOptions };
 
 	preflightNative(scenario, source);
-	if (scenario.nativeMode === "strip") preflightTypestrip(scenario, source);
+	if (scenario.nativeMode === "strip") {
+		for (const implementation of typeErasureImplementations) {
+			preflightTypeErasure(implementation, scenario, source);
+		}
+	}
 	preflightOxc(scenario, corpus.upstreamPath, source, oxcOptions);
 
 	const native = measureNative(scenario.nativeMode, source);
 	const oxc = measureOxc(corpus.upstreamPath, source, oxcOptions);
 	writeLane(`${scenario.label}: ${corpus.label}`, sourceBuffer.length, native, oxc);
 	if (scenario.nativeMode === "strip") {
-		const result = measure(() => typestripTransform(source).length);
-		writeResult(
-			"typestrip WASM (Node)",
-			sourceBuffer.length,
-			result.medianNanoseconds,
-			native.medianNanoseconds / result.medianNanoseconds,
-		);
+		for (const implementation of typeErasureImplementations) {
+			const result = measure(() => implementation.transform(source).length);
+			writeResult(
+				implementation.name,
+				sourceBuffer.length,
+				result.medianNanoseconds,
+				native.medianNanoseconds / result.medianNanoseconds,
+			);
+		}
 	}
 }
 
@@ -81,16 +95,17 @@ function preflightNative(scenario, source) {
 	validateJavaScript(`Syntaxase ${scenario.label}`, first);
 }
 
-function preflightTypestrip(scenario, source) {
-	const first = typestripTransform(source);
-	const second = typestripTransform(source);
+function preflightTypeErasure(implementation, scenario, source) {
+	const { name, transform } = implementation;
+	const first = transform(source);
+	const second = transform(source);
 	if (first !== second) {
-		throw new Error(`typestrip produced non-deterministic output for ${scenario.label}`);
+		throw new Error(`${name} produced non-deterministic output for ${scenario.label}`);
 	}
 	if (first.length !== source.length) {
-		throw new Error(`typestrip changed the UTF-16 length for ${scenario.label}`);
+		throw new Error(`${name} changed the UTF-16 length for ${scenario.label}`);
 	}
-	validateJavaScript(`typestrip ${scenario.label}`, first);
+	validateJavaScript(`${name} ${scenario.label}`, first);
 }
 
 function preflightOxc(scenario, filename, source, options) {

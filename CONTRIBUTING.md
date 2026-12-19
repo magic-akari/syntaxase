@@ -223,6 +223,9 @@ Run the native comparison with Oxc:
 mise run bench:native
 ```
 
+The Node.js comparison also measures typestrip, amaro 1.x, and amaro 2.x for
+pure type erasure using their WASM implementations.
+
 Run the real-browser WebAssembly comparison:
 
 ```sh
