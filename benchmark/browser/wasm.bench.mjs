@@ -1,4 +1,6 @@
 import Babel from "@babel/standalone";
+import { transformSync as amaroV1Transform } from "amaro-v1";
+import { transformSync as amaroV2Transform } from "amaro-v2";
 import { transform as initializeTypestrip, transformSync as typestripTransform } from "@nibling/typestrip";
 import { transformSync as oxcTransform } from "oxc-transform/browser";
 import { transform as sucraseTransform } from "sucrase";
@@ -96,11 +98,12 @@ function createJSXScenario(tsx) {
 				run: () => sucraseTransform(tsx.source, tsxSucraseOptions).code,
 			},
 		],
-		note: "ts-blank-space and typestrip preserve JSX and are omitted from the JSX lowering comparison.",
+		note: "Amaro does not support JSX, while ts-blank-space and typestrip preserve it. These are omitted from JSX lowering.",
 	};
 }
 
 function createTypeErasureScenario(corpus) {
+	const amaroOptions = { mode: "strip-only" };
 	const oxcOptions = {
 		lang: "ts",
 		sourceType: corpus.sourceType ?? "module",
@@ -130,6 +133,16 @@ function createTypeErasureScenario(corpus) {
 			{
 				name: "typestrip WASM",
 				run: () => typestripTransform(corpus.source),
+				preservesOffsets: true,
+			},
+			{
+				name: "amaro 1.x (WASM)",
+				run: () => amaroV1Transform(corpus.source, amaroOptions).code,
+				preservesOffsets: true,
+			},
+			{
+				name: "amaro 2.x (WASM)",
+				run: () => amaroV2Transform(corpus.source, amaroOptions).code,
 				preservesOffsets: true,
 			},
 			{
@@ -237,6 +250,7 @@ function formatReport(scenarios) {
 	const lines = [
 		"",
 		"Initialization excluded; median of 7 warmed samples in a real browser",
+		"Amaro is patched with browser shims for Node.js imports; the published WASM binaries are unchanged.",
 		`${navigator.userAgent}; crossOriginIsolated=${globalThis.crossOriginIsolated}; gc=${typeof globalThis.gc === "function"}`,
 	];
 

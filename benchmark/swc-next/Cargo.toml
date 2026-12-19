@@ -1,0 +1,10 @@
+[package]
+name = "syntaxase-swc-next-benchmark"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+swc_next_allocator = "=0.11.0"
+swc_next_ecma_parser = "=0.11.0"
+swc_next_type_strip = "=0.11.0"

@@ -136,9 +136,13 @@ depends = ["deps:benchmark"]
 run = "node benchmark/prepare.mjs"
 
 [tasks."bench:native"]
-description = "Compare warmed native Syntaxase and Oxc transforms"
+description = "Compare warmed native and Node.js transforms"
 depends = ["bench:prepare", "deps:zig"]
-run = ["zig build benchmark-native", "node --expose-gc benchmark/compare.mjs"]
+run = [
+  "zig build benchmark-native",
+  "cargo build --release --locked --manifest-path benchmark/swc-next/Cargo.toml --target-dir benchmark/.cache/swc-next-target",
+  "node --expose-gc benchmark/compare.mjs",
+]
 
 [tasks."bench:callgrind"]
 description = "Compare Syntaxase instruction counts with the saved local baseline"

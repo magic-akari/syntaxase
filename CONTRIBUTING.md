@@ -223,7 +223,7 @@ and TSX files from React Router, Sentry, and Excalidraw. Each file is pinned by
 its upstream revision and SHA-256 in `benchmark/corpus.mjs`. Runtime inputs
 must support the operations shared by the implementations in their benchmark.
 
-Run the native comparison with Oxc:
+Run the native and Node.js comparison:
 
 ```sh
 mise run bench:native
@@ -231,6 +231,8 @@ mise run bench:native
 
 The Node.js comparison also measures typestrip, amaro 1.x, and amaro 2.x for
 pure type erasure using their WASM implementations.
+The native lane also builds SWC Next's Rust type stripper in release mode.
+Its measurements include TypeScript parsing, type erasure, and owned output.
 
 Run the real-browser WebAssembly comparison:
 
@@ -240,6 +242,9 @@ mise run bench:wasm
 
 The browser lane compares Syntaxase with the official Oxc browser package,
 Babel, Sucrase, and ts-blank-space where their behavior is comparable.
+For pure type erasure it also measures typestrip, amaro 1.x, and amaro 2.x.
+Amaro uses a browser shim for its Node.js imports and runs its published WASM
+binary without recompilation.
 
 Gungraun is a separate longitudinal benchmark for Syntaxase itself. Save a
 local instruction-count baseline before changing a performance path:

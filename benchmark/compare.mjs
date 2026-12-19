@@ -13,9 +13,20 @@ import { BENCHMARK_CORPUS, readCorpus } from "./corpus.mjs";
 const executableName = process.platform === "win32" ? "syntaxase-native-benchmark.exe" : "syntaxase-native-benchmark";
 const defaultExecutable = fileURLToPath(new URL(`../zig-out/bin/${executableName}`, import.meta.url));
 const executable = process.argv[2] ?? defaultExecutable;
+const swcNextExecutableName =
+	process.platform === "win32" ? "syntaxase-swc-next-benchmark.exe" : "syntaxase-swc-next-benchmark";
+const defaultSwcNextExecutable = fileURLToPath(
+	new URL(`./.cache/swc-next-target/release/${swcNextExecutableName}`, import.meta.url),
+);
+const swcNextExecutable = process.argv[3] ?? defaultSwcNextExecutable;
 
 const amaroOptions = { mode: "strip-only" };
 const typeErasureImplementations = [
+	{
+		name: "SWC Next 0.11.0 (native)",
+		transform: (source) => inspectNative("strip", source, swcNextExecutable),
+		measure: (source) => measureNative("strip", source, swcNextExecutable),
+	},
 	{ name: "typestrip WASM (Node)", transform: typestripTransform },
 	{ name: "amaro 1.x (WASM)", transform: (source) => amaroV1Transform(source, amaroOptions).code },
 	{ name: "amaro 2.x (WASM)", transform: (source) => amaroV2Transform(source, amaroOptions).code },
@@ -68,7 +79,7 @@ for (const scenario of scenarios) {
 	writeLane(`${scenario.label}: ${corpus.label}`, sourceBuffer.length, native, oxc);
 	if (scenario.nativeMode === "strip") {
 		for (const implementation of typeErasureImplementations) {
-			const result = measure(() => implementation.transform(source).length);
+			const result = implementation.measure?.(source) ?? measure(() => implementation.transform(source).length);
 			writeResult(
 				implementation.name,
 				sourceBuffer.length,
@@ -122,8 +133,8 @@ function validateJavaScript(corpus, label, code) {
 	assertNoOxcErrors(result, `${label} JavaScript validation`);
 }
 
-function inspectNative(mode, source) {
-	const child = spawnSync(executable, ["inspect", mode], {
+function inspectNative(mode, source, runner = executable) {
+	const child = spawnSync(runner, ["inspect", mode], {
 		encoding: "utf8",
 		input: source,
 		maxBuffer: 4 * 1024 * 1024,
@@ -133,8 +144,8 @@ function inspectNative(mode, source) {
 	return child.stdout;
 }
 
-function measureNative(mode, source) {
-	const child = spawnSync(executable, ["measure", mode], {
+function measureNative(mode, source, runner = executable) {
+	const child = spawnSync(runner, ["measure", mode], {
 		encoding: "utf8",
 		input: source,
 		maxBuffer: 1024 * 1024,

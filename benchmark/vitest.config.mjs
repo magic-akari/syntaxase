@@ -11,6 +11,7 @@ const benchmarkDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryDirectory = path.dirname(benchmarkDirectory);
 const defaultBridgePath = path.join(repositoryDirectory, "zig-out", "wasm", "index.js");
 const bridgePath = path.resolve(process.env.SYNTAXASE_WASM_BRIDGE ?? defaultBridgePath);
+const amaroShimPath = path.join(benchmarkDirectory, "browser", "amaro-shim.mjs");
 const wasiRuntimePackages = ["@emnapi/core", "@emnapi/runtime"];
 
 try {
@@ -25,6 +26,8 @@ const config = defineConfig({
 	resolve: {
 		alias: {
 			"syntaxase-wasm": bridgePath,
+			util: amaroShimPath,
+			"node:buffer": amaroShimPath,
 			...wasiRuntimeAliases(),
 		},
 	},
