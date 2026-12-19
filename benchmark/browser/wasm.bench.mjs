@@ -14,8 +14,6 @@ const SAMPLE_MILLISECONDS = 100;
 const SAMPLE_COUNT = 7;
 const MAX_ITERATIONS = 10_000;
 
-const corpusById = new Map(BENCHMARK_CORPUS.map((corpus) => [corpus.id, corpus]));
-
 test("warmed browser transform comparison", async () => {
 	expect(globalThis.crossOriginIsolated).toBe(true);
 	await initializeTypestrip("");
@@ -39,9 +37,12 @@ test("warmed browser transform comparison", async () => {
 });
 
 function createScenarios() {
-	const typeErasureCorpora = ["astro-config", "effect-schema-ast", "hono-types"].map(requireCorpus);
-	const tsx = requireCorpus("react-router-tsx");
+	return BENCHMARK_CORPUS.map((corpus) =>
+		corpus.lang === "tsx" ? createJSXScenario(corpus) : createTypeErasureScenario(corpus),
+	);
+}
 
+function createJSXScenario(tsx) {
 	const tsxOxcOptions = {
 		lang: "tsx",
 		sourceType: "module",
@@ -74,43 +75,40 @@ function createScenarios() {
 		},
 	};
 
-	return [
-		...typeErasureCorpora.map(createTypeErasureScenario),
-		{
-			label: "TypeScript + JSX automatic runtime",
-			corpus: tsx,
-			implementations: [
-				{
-					name: "Syntaxase WASM",
-					run: () => syntaxaseTransform(tsx.source, syntaxaseJSXOptions),
-				},
-				{
-					name: "Oxc WASI",
-					run: () => runOxc(tsx.upstreamPath, tsx.source, tsxOxcOptions),
-				},
-				{
-					name: "Babel standalone",
-					run: () => runBabel(tsx.source, tsxBabelOptions),
-				},
-				{
-					name: "Sucrase",
-					run: () => sucraseTransform(tsx.source, tsxSucraseOptions).code,
-				},
-			],
-			note: "ts-blank-space and typestrip preserve JSX and are omitted from the JSX lowering comparison.",
-		},
-	];
+	return {
+		label: "TypeScript + JSX automatic runtime",
+		corpus: tsx,
+		implementations: [
+			{
+				name: "Syntaxase WASM",
+				run: () => syntaxaseTransform(tsx.source, syntaxaseJSXOptions),
+			},
+			{
+				name: "Oxc WASI",
+				run: () => runOxc(tsx.upstreamPath, tsx.source, tsxOxcOptions),
+			},
+			{
+				name: "Babel standalone",
+				run: () => runBabel(tsx.source, tsxBabelOptions),
+			},
+			{
+				name: "Sucrase",
+				run: () => sucraseTransform(tsx.source, tsxSucraseOptions).code,
+			},
+		],
+		note: "ts-blank-space and typestrip preserve JSX and are omitted from the JSX lowering comparison.",
+	};
 }
 
 function createTypeErasureScenario(corpus) {
 	const oxcOptions = {
 		lang: "ts",
-		sourceType: "module",
+		sourceType: corpus.sourceType ?? "module",
 		target: "esnext",
 	};
 	const babelOptions = {
 		filename: corpus.upstreamPath,
-		sourceType: "module",
+		sourceType: corpus.sourceType ?? "module",
 		ast: false,
 		sourceMaps: false,
 		presets: ["typescript"],
@@ -154,12 +152,6 @@ function createTypeErasureScenario(corpus) {
 	};
 }
 
-function requireCorpus(id) {
-	const corpus = corpusById.get(id);
-	if (corpus === undefined) throw new TypeError(`missing benchmark corpus ${id}`);
-	return corpus;
-}
-
 function unsupportedTypeScript(node) {
 	throw new Error(`ts-blank-space reported unsupported TypeScript syntax kind ${node.kind}`);
 }
@@ -184,11 +176,13 @@ function preflight(scenario, implementation) {
 	if (implementation.preservesOffsets && first.length !== scenario.corpus.source.length) {
 		throw new Error(`${implementation.name} changed the UTF-16 length for ${scenario.label}`);
 	}
-	validateJavaScript(`${implementation.name} ${scenario.label}`, first);
+	validateJavaScript(scenario.corpus, `${implementation.name} ${scenario.label}`, first);
 }
 
-function validateJavaScript(label, code) {
-	if (code.length === 0) throw new Error(`${label} produced empty output`);
+function validateJavaScript(corpus, label, code) {
+	if (code.length === 0 && !corpus.upstreamPath.endsWith(".d.ts")) {
+		throw new Error(`${label} produced empty output`);
+	}
 	const result = oxcTransform("output.mjs", code, {
 		lang: "js",
 		sourceType: "module",

@@ -42,6 +42,7 @@ const browserModule =
 			id: corpus.id,
 			label: corpus.label,
 			lang: corpus.lang,
+			sourceType: corpus.sourceType ?? "module",
 			upstreamPath: corpus.upstreamPath,
 			bytes: corpus.bytes,
 			source,

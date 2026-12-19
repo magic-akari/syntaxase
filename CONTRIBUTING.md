@@ -217,6 +217,12 @@ then prepare the pinned corpora:
 mise run bench:prepare
 ```
 
+The corpus includes a representative runtime TypeScript file from each of 17
+open-source projects, the TypeScript DOM library declarations,
+and TSX files from React Router, Sentry, and Excalidraw. Each file is pinned by
+its upstream revision and SHA-256 in `benchmark/corpus.mjs`. Runtime inputs
+must support the operations shared by the implementations in their benchmark.
+
 Run the native comparison with Oxc:
 
 ```sh

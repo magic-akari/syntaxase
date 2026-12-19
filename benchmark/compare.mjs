@@ -20,21 +20,20 @@ const typeErasureImplementations = [
 	{ name: "amaro 1.x (WASM)", transform: (source) => amaroV1Transform(source, amaroOptions).code },
 	{ name: "amaro 2.x (WASM)", transform: (source) => amaroV2Transform(source, amaroOptions).code },
 ];
-const typeErasureCorpusIds = ["astro-config", "effect-schema-ast", "hono-types"];
 const scenarios = [
-	...typeErasureCorpusIds.map((corpusId) => ({
+	...BENCHMARK_CORPUS.filter((corpus) => corpus.lang === "ts").map((corpus) => ({
 		label: "Type erasure",
-		corpusId,
+		corpus,
 		nativeMode: "strip",
 		oxcOptions: {
 			lang: "ts",
-			sourceType: "module",
+			sourceType: corpus.sourceType ?? "module",
 			target: "esnext",
 		},
 	})),
-	{
+	...BENCHMARK_CORPUS.filter((corpus) => corpus.lang === "tsx").map((corpus) => ({
 		label: "TypeScript + JSX",
-		corpusId: "react-router-tsx",
+		corpus,
 		nativeMode: "jsx",
 		oxcOptions: {
 			lang: "tsx",
@@ -46,12 +45,12 @@ const scenarios = [
 				importSource: "react",
 			},
 		},
-	},
+	})),
 ];
 
 process.stdout.write("Initialization excluded; median of 7 warmed samples\n");
 for (const scenario of scenarios) {
-	const corpus = findCorpus(scenario.corpusId);
+	const { corpus } = scenario;
 	const sourceBuffer = readCorpus(corpus);
 	const source = sourceBuffer.toString("utf8");
 	const oxcOptions = { lang: corpus.lang, ...scenario.oxcOptions };
@@ -80,19 +79,13 @@ for (const scenario of scenarios) {
 	}
 }
 
-function findCorpus(id) {
-	const corpus = BENCHMARK_CORPUS.find((entry) => entry.id === id);
-	if (corpus === undefined) throw new TypeError(`missing benchmark corpus ${id}`);
-	return corpus;
-}
-
 function preflightNative(scenario, source) {
 	const first = inspectNative(scenario.nativeMode, source);
 	const second = inspectNative(scenario.nativeMode, source);
 	if (first !== second) {
 		throw new Error(`Syntaxase produced non-deterministic output for ${scenario.label}`);
 	}
-	validateJavaScript(`Syntaxase ${scenario.label}`, first);
+	validateJavaScript(scenario.corpus, `Syntaxase ${scenario.label}`, first);
 }
 
 function preflightTypeErasure(implementation, scenario, source) {
@@ -105,7 +98,7 @@ function preflightTypeErasure(implementation, scenario, source) {
 	if (first.length !== source.length) {
 		throw new Error(`${name} changed the UTF-16 length for ${scenario.label}`);
 	}
-	validateJavaScript(`${name} ${scenario.label}`, first);
+	validateJavaScript(scenario.corpus, `${name} ${scenario.label}`, first);
 }
 
 function preflightOxc(scenario, filename, source, options) {
@@ -114,11 +107,13 @@ function preflightOxc(scenario, filename, source, options) {
 	if (first.code !== second.code) {
 		throw new Error(`Oxc produced non-deterministic output for ${scenario.label}`);
 	}
-	validateJavaScript(`Oxc ${scenario.label}`, first.code);
+	validateJavaScript(scenario.corpus, `Oxc ${scenario.label}`, first.code);
 }
 
-function validateJavaScript(label, code) {
-	if (code.length === 0) throw new Error(`${label} produced empty output`);
+function validateJavaScript(corpus, label, code) {
+	if (code.length === 0 && !corpus.upstreamPath.endsWith(".d.ts")) {
+		throw new Error(`${label} produced empty output`);
+	}
 	const result = oxcTransform("output.mjs", code, {
 		lang: "js",
 		sourceType: "module",

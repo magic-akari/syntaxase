@@ -35,6 +35,21 @@ fn command(corpus_file_name: &str) -> gungraun::Command {
 #[bench::astro_config("astro-config.ts")]
 #[bench::effect_schema_ast("effect-schema-ast.ts")]
 #[bench::hono_types("hono-types.ts")]
+#[bench::sentry_ts("sentry-ts.ts")]
+#[bench::sentry_javascript_ts("sentry-javascript-ts.ts")]
+#[bench::vscode_ts("vscode-ts.ts")]
+#[bench::angular_ts("angular-ts.ts")]
+#[bench::nest_ts("nest-ts.ts")]
+#[bench::typeorm_ts("typeorm-ts.ts")]
+#[bench::babylonjs_ts("babylonjs-ts.ts")]
+#[bench::vite_ts("vite-ts.ts")]
+#[bench::vitest_ts("vitest-ts.ts")]
+#[bench::vue_core_ts("vue-core-ts.ts")]
+#[bench::zod_ts("zod-ts.ts")]
+#[bench::drizzle_orm_ts("drizzle-orm-ts.ts")]
+#[bench::prisma_ts("prisma-ts.ts")]
+#[bench::excalidraw_ts("excalidraw-ts.ts")]
+#[bench::typescript_lib_dom("typescript-lib-dom.ts")]
 fn bench_type_strip(corpus_file_name: &str) -> gungraun::Command {
     command(corpus_file_name)
 }
